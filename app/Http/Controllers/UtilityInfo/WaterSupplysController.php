@@ -58,7 +58,7 @@ class WaterSupplysController extends Controller
     public function store(WaterSupplysRequest $request)
     {
         $data = $request->all();
-        $this->waterSuplysService->storeOrUpdate($id = null,$data);
+        $this->waterSupplysService->storeOrUpdate($id = null,$data);
         return redirect('utilityinfo/watersupplys')->with('success',__('Water Supply created successfully.'));
     }
 
