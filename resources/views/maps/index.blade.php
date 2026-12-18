@@ -11318,7 +11318,7 @@ $.ajax({
             const customFilename = layerFilenames[selectedLayer] || selectedLayer;
 
             const setExportLink = (format, ext) => {
-                exportLink += `&outputFormat=${format}`;
+                exportLink += `&outputFormat=${encodeURIComponent(format)}`;
                 if (ext) exportLink += `&format_options=filename:${customFilename}.${ext}`;
                 window.open(exportLink);
             };
@@ -11774,7 +11774,8 @@ $.ajax({
 
             // Map exports intentionally omit encrypted owner PII. Controlled PII
             // exports are handled by the authenticated Property Tax workflow.
-            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_tax_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=tax_code,bin,ward,due_year,geom&outputFormat=" + outputFormat;
+            var requestOutputFormat = outputFormat;
+            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_tax_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=tax_code,bin,ward,due_year,geom&outputFormat=" + encodeURIComponent(requestOutputFormat);
 
             if (format === 'csv') {
                 fetch(exportLink)
@@ -11854,7 +11855,8 @@ $.ajax({
 
                 var outputFormat = format === 'csv' ? 'CSV' : (format === 'kml' ? 'KML' : 'SHAPE-ZIP');
 
-            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_water_payment_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=water_customer_id,bin,tax_code,ward,customer_name,customer_contact,due_year,geom&outputFormat=" + outputFormat;
+            var requestOutputFormat = outputFormat;
+            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_water_payment_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=water_customer_id,bin,tax_code,ward,customer_name,customer_contact,due_year,geom&outputFormat=" + encodeURIComponent(requestOutputFormat);
 
                 if (format === 'csv') {
                     fetch(exportLink)
@@ -11935,7 +11937,8 @@ $.ajax({
 
                 var outputFormat = format === 'csv' ? 'CSV' : (format === 'kml' ? 'KML' : 'SHAPE-ZIP');
 
-            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_swm_payment_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=swm_customer_id,bin,ward,customer_name,customer_contact,due_year,geom&outputFormat=" + outputFormat;
+            var requestOutputFormat = outputFormat;
+            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_swm_payment_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=swm_customer_id,bin,ward,customer_name,customer_contact,due_year,geom&outputFormat=" + encodeURIComponent(requestOutputFormat);
 
                 if (format === 'csv') {
                     fetch(exportLink)

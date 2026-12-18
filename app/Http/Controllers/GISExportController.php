@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Maps\KmlResponseNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -45,7 +46,9 @@ class GISExportController extends Controller
         }
         $response = Http::timeout(120)->get(rtrim(config('services.geoserver.url'), '/') . '/wfs', $params);
         abort_unless($response->successful(), $response->status());
-        return response($response->body(), 200)
+        $body = $format === 'kml' ? KmlResponseNormalizer::normalize($response->body()) : $response->body();
+
+        return response($body, 200)
             ->header('Content-Type', $response->header('Content-Type', $selected['content_type']))
             ->header('Content-Disposition', 'attachment; filename="' . $filename . '.' . $selected['extension'] . '"')
             ->header('Cache-Control', 'private, no-store');

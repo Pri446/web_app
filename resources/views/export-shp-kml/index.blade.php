@@ -158,7 +158,7 @@ $(document).ready(function(){
             var cqlFilter = "INTERSECTS(geom, collectGeometries(queryCollection('" + workspace + ":wards_layer', 'geom', '" + filters.join(' OR ') + "')))AND deleted_at IS NULL";
             var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" +
                 encodeURIComponent(layers.join(',')) + "&CQL_FILTER=" + encodeURIComponent(cqlFilter) +
-                "&outputFormat=" + outputFormat;
+                "&outputFormat=" + encodeURIComponent(outputFormat);
 
             exportLink += '&format_options=filename:' + exportFilename;
             window.open(exportLink);

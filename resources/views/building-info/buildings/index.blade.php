@@ -1062,7 +1062,7 @@
                 window.location.href =
                     "{{ route('gis.wfs') }}?service=WFS&version=1.0.0&request=GetFeature&typeName={{ Config::get('constants.GEOSERVER_WORKSPACE') }}:buildings_layer+&CQL_FILTER=" +
                     cql_param + "&PROPERTYNAME=" + encodeURIComponent(buildingNonPiiExportProperties) +
-                    "&outputFormat=KML&format_options=filename:Buildings.kml";
+                    "&outputFormat=" + encodeURIComponent("KML") + "&format_options=filename:Buildings.kml";
 
             });
 
