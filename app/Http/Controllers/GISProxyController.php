@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Maps\KmlResponseNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -122,7 +123,12 @@ class GISProxyController extends Controller
     {
         $params['authkey'] = config('services.geoserver.auth_key');
         $response = Http::timeout($timeout)->get(rtrim(config('services.geoserver.url'), '/') . $endpoint, $params);
-        $result = response($response->body(), $response->status());
+        $body = $response->body();
+        if ($endpoint === '/wfs' && strtoupper((string) ($params['OUTPUTFORMAT'] ?? '')) === 'KML') {
+            $body = KmlResponseNormalizer::normalize($body);
+        }
+
+        $result = response($body, $response->status());
         if ($response->hasHeader('Content-Disposition')) {
             $result->header('Content-Disposition', $response->header('Content-Disposition'));
         }
