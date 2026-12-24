@@ -11,10 +11,15 @@ class GISPrintController extends Controller
 {
 public function print(Request $request)
 {
-    $spec = $request->validate([
+    $request->validate([
         'spec' => ['required', 'array'],
+        'spec.layout' => ['required', 'string'],
         'spec.layers' => ['required', 'array'],
-    ])['spec'];
+        'spec.pages' => ['required', 'array'],
+    ]);
+
+    // MapFish layouts use additional fields from the print specification.
+    $spec = $request->input('spec');
 
     foreach ($spec['layers'] as &$entry) {
     foreach (($entry['layers'] ?? []) as $index => $layer) {
@@ -36,29 +41,24 @@ public function print(Request $request)
     }
 
     if (($entry['type'] ?? null) === 'WMS') {
-        $entry['baseURL'] =
-            rtrim(config('services.geoserver.url'), '/') .
-            '/wms?authkey=' .
-            urlencode(config('services.geoserver.auth_key'));
+        $wmsUrl = config('services.mapfish.wms_url')
+            ?: rtrim(config('services.geoserver.url'), '/') . '/wms';
+        $entry['baseURL'] = $wmsUrl . '?authkey=' . urlencode(config('services.geoserver.auth_key'));
     }
 }
 
 unset($entry);
 
-foreach ($spec['pages'] ?? [] as &$page) {
-    $page['comment'] = $page['comment'] ?? '';
+foreach (($spec['pages'] ?? []) as $index => $page) {
+    $spec['pages'][$index]['comment'] = $page['comment'] ?? $spec['description'] ?? '';
 }
-
-unset($page);
 
     $printUrl = config('services.mapfish.print_url');
 
     try {
-        $response = Http::asForm()
+        $response = Http::withBody(json_encode($spec, JSON_THROW_ON_ERROR), 'application/json')
             ->timeout(180)
-            ->post($printUrl, [
-                'spec' => json_encode($spec, JSON_THROW_ON_ERROR),
-            ]);
+            ->post($printUrl);
     } catch (ConnectionException $exception) {
         Log::error('GIS print service connection failed', [
             'message' => $exception->getMessage(),

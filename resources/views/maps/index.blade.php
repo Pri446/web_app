@@ -1507,8 +1507,8 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
                         <div class="form-group">
                         <label class="control-label">{{ __('Orientation') }}</label>
                         <select class="form-control " id="box_orientation">
-                            <!--<option value="portrait" selected>Portrait</option>-->
-                            <option value="landscape" >Landscape</option>
+                            <option value="landscape" selected>{{ __("Landscape") }}</option>
+                            <option value="portrait">{{ __("Portrait") }}</option>
                         </select>
                         </div>
                     </div>
@@ -5368,11 +5368,15 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
                 // debugger;
 
                 var printBounds = eLayer.print_box_layer.layer.getSource().getExtent();
-                var printBoundsTransform = ol.proj.transformExtent(printBounds,'EPSG:3857','EPSG:4326');
+                var printCenter = ol.proj.transform(
+                    ol.extent.getCenter(printBounds),
+                    'EPSG:3857',
+                    'EPSG:4326'
+                );
                 var HIS = moment().format('LTS');
                 var date = moment().format('L');
                 var fulldate = moment().format('LLLL');
-                var LAYOUT_NAME = print_paper_size + " Portrait";
+                var LAYOUT_NAME = print_paper_size + (box_orientation === "landscape" ? " Landscape" : " Portrait");
 
                 var json = {
 
@@ -5408,7 +5412,7 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
                     pages: [
                         {
 
-                            bbox: printBoundsTransform,
+                            center: printCenter,
                             mapTitle: print_map_title,
                             scale: print_scale,
                             dpi: print_dpi,
@@ -5789,48 +5793,17 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
                 });
 
 
-            function getHeightWidthPrintBox(print_scale, print_paper_size, print_dpi, orientation){
+            function getHeightWidthPrintBox(scale, paperSize, orientation) {
+                // These dimensions match the MapFish map blocks, in PDF points.
+                const portrait = orientation === 'portrait';
+                const width = portrait ? (paperSize === 'A3' ? 760 : 520) : 700;
+                const height = paperSize === 'A3' ? (portrait ? 1010 : 500) : (portrait ? 680 : 400);
+                const groundMetersPerPoint = scale * 0.0254 / 72;
 
-                //  Calculation of print_dpi_x
-                //  If dpi = 300
-                //  300 DPI | PPI (Px per inch) = 1 / 300 inch per px
-                //  inch to mm (per px)
-                //  1 / 300 * 25.4 mm per px  (1 inch = 25.4 mm)
-                //  = 0.846 mm (= 0.00085 m)
-
-                var print_dpi_x_mm = 1 / print_dpi * 25.4 ; //mm per px
-                var print_dpi_x_m = print_dpi_x_mm / 1000 ; //m per px
-
-                if (print_paper_size == 'A4') {
-                    // paper size in mm
-                    var paper_length_mm = 297;
-                    var paper_breadth_mm = 210;
-                }
-                if (print_paper_size == 'A3') {
-                    // paper size in mm
-                    var paper_length_mm = 420;
-                    var paper_breadth_mm = 297;
-                }
-
-                if (orientation == 'landscape') {
-                    var image_width_mm = paper_length_mm ;
-                    var image_height_mm = paper_breadth_mm ;
-                    var image_width_mm = 260;
-                    var image_height_mm = 150;
-                } else {
-                    // orientation == 'portrait'
-                    var image_width_mm = paper_breadth_mm ;
-                    var image_height_mm = paper_length_mm ;
-                }
-
-                var map_real_width_m = print_scale * image_width_mm / 1000;
-                var map_real_height_m = print_scale * image_height_mm / 1000;
-
-                var dimension = new Array();
-                    dimension['W'] = map_real_width_m;
-                    dimension['H'] = map_real_height_m;
-
-                return dimension;
+                return {
+                    W: width * groundMetersPerPoint,
+                    H: height * groundMetersPerPoint,
+                };
             }
 
 
@@ -6805,10 +6778,8 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
           function printBox(){
                 let print_scale = $("#print_scale").val();
                 let print_paper_size = $("#print_paper_size").val();
-                let print_dpi = $("#print_dpi").val();
                 let orientation = $("#box_orientation").val();
-                //**calculate coordinates of rectangular print box */
-                var dimension = getHeightWidthPrintBox(print_scale, print_paper_size, print_dpi, orientation);
+                var dimension = getHeightWidthPrintBox(print_scale, print_paper_size, orientation);
                 var center = map.getView().getCenter();
 
                 var x1 = ( center[0] - ( dimension['W'] / 2 ) );
