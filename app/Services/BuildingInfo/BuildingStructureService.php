@@ -308,7 +308,10 @@ class BuildingStructureService
                 $building->save();
                 if ($geom) {
 
-                    $containment_point = DB::select(DB::raw("SELECT (ST_AsText(st_centroid(st_union(geom)))) AS central_point FROM building_info.buildings WHERE bin = '$building->bin'"));
+                    $containment_point = DB::select(
+                        'SELECT ST_AsText(ST_Centroid(ST_Union(geom))) AS central_point FROM building_info.buildings WHERE bin = ?',
+                        [$building->bin]
+                    );
                     $containment->geom = DB::raw("ST_GeomFromText('" . $containment_point[0]->central_point . "', 4326)");
                 }
             } elseif ($type == 'update') {
@@ -323,7 +326,10 @@ class BuildingStructureService
                 } elseif (!empty($request->bin) && !$request->hasFile('geom') && !$request->kml) {
                     $building = Building::where('bin', $request->bin)->first();
                     if ($building && $building->geom) {
-                        $containment_point = DB::select(DB::raw("SELECT (ST_AsText(st_centroid(st_union(geom)))) AS central_point FROM building_info.buildings WHERE bin = '{$building->bin}'"));
+                        $containment_point = DB::select(
+                            'SELECT ST_AsText(ST_Centroid(ST_Union(geom))) AS central_point FROM building_info.buildings WHERE bin = ?',
+                            [$building->bin]
+                        );
                         if (!empty($containment_point[0]->central_point)) {
                             $containment->geom = DB::raw("ST_GeomFromText('" . $containment_point[0]->central_point . "', 4326)");
                         }

@@ -224,29 +224,9 @@ class MapsService {
      */
     public function containmentExtent($id, $value)
     {
+        $query = DB::table('fsm.containments')->where($id, '=', $value);
 
-            // Get the minimum X coordinate of the containment extent
-            $xmin = array_pluck(DB::select(DB::raw("select st_xmin(ST_Extent(geom)) from fsm.containments where " . $id . " = '" . $value . "'")), 'st_xmin')[0];
-            // Get the minimum Y coordinate of the containment extent
-            $ymin = array_pluck(DB::select(DB::raw("select st_ymin(ST_Extent(geom)) from fsm.containments where " . $id . " = '" . $value . "'")), 'st_ymin')[0];
-            // Get the maximum X coordinate of the containment extent
-            $xmax = array_pluck(DB::select(DB::raw("select st_xmax(ST_Extent(geom)) from fsm.containments where " . $id . " = '" . $value . "'")), 'st_xmax')[0];
-            // Get the maximum Y coordinate of the containment extent
-            $ymax = array_pluck(DB::select(DB::raw("select st_ymax(ST_Extent(geom)) from fsm.containments where " . $id . " = '" . $value . "'")), 'st_ymax')[0];
-
-             // Get the latitude and longitude of the centroid of the containment
-            $lat = array_pluck(DB::select(DB::raw("select ST_Y (ST_Transform (geom, 4326)) as lat from fsm.containments where " . $id . " = '" . $value . "'")), 'lat')[0];
-            $long = array_pluck(DB::select(DB::raw("select ST_X (ST_Transform (geom, 4326)) as long from fsm.containments where " . $id . " = '" . $value . "'")), 'long')[0];
-
-               // Return an array containing the extent coordinates and centroid coordinates
-            return array(
-                'xmin' => $xmin,
-                'ymin' => $ymin,
-                'xmax' => $xmax,
-                'ymax' => $ymax,
-                'lat' => $lat,
-                'long' => $long,
-            );
+        return $this->extentWithCoordinates($query, 'geom');
     }
 
     /**
@@ -256,33 +236,11 @@ class MapsService {
      * @param mixed $value The attribute value.
      * @return array An array containing the extent (xmin, ymin, xmax, ymax) and centroid (lat, long) coordinates.
      */
-    public function buildingExtent($public_id, $value) {
+    public function buildingExtent($public_id, $value)
+    {
+        $query = DB::table('building_info.buildings')->where($public_id, '=', $value);
 
-
-            $val1 = "building_info.buildings";
-             // Get the minimum X coordinate of the building extent
-            $xmin = array_pluck(DB::select(DB::raw("select st_xmin(ST_Extent(geom)) from building_info.buildings where " . $public_id . " = '" . $value . "'")), 'st_xmin')[0];
-             // Get the minimum Y coordinate of the building extent
-            $ymin = array_pluck(DB::select(DB::raw("select st_ymin(ST_Extent(geom)) from building_info.buildings where " . $public_id . " = '" . $value . "'")), 'st_ymin')[0];
-             // Get the maximum X coordinate of the building extent
-            $xmax = array_pluck(DB::select(DB::raw("select st_xmax(ST_Extent(geom)) from building_info.buildings where " . $public_id . " = '" . $value . "'")), 'st_xmax')[0];
-             // Get the maximum Y coordinate of the building extent
-            $ymax = array_pluck(DB::select(DB::raw("select st_ymax(ST_Extent(geom)) from building_info.buildings where " . $public_id . " = '" . $value . "'")), 'st_ymax')[0];
-
-            // Get the latitude and longitude of the centroid of the building
-            $lat = array_pluck(DB::select(DB::raw("select ST_Y (ST_Transform (ST_Centroid(geom), 4326)) as lat from building_info.buildings where " . $public_id . " = '" . $value . "'")), 'lat')[0];
-            $long = array_pluck(DB::select(DB::raw("select ST_X (ST_Transform (ST_Centroid(geom), 4326)) as long from building_info.buildings where " . $public_id . " = '" . $value . "'")), 'long')[0];
-
-            // Return an array containing the extent coordinates and centroid coordinates
-            return array(
-                'xmin' => $xmin,
-                'ymin' => $ymin,
-                'xmax' => $xmax,
-                'ymax' => $ymax,
-                'lat' => $lat,
-                'long' => $long,
-            );
-
+        return $this->extentWithCoordinates($query, 'ST_Centroid(geom)');
     }
 
     /**
@@ -296,31 +254,11 @@ class MapsService {
 
     public function lineStringExtent($layer, $code, $value)
     {
-           // Retrieve the minimum x-coordinate of the bounding box of the geometry
-            $xmin = array_pluck(DB::select(DB::raw("select st_xmin(ST_Extent(geom)) from " . $layer . " where " . $code . " = '" . $value . "'")), 'st_xmin')[0];
+        $query = DB::table($layer)->where($code, '=', $value);
 
-            // Retrieve the minimum y-coordinate of the bounding box of the geometry
-            $ymin = array_pluck(DB::select(DB::raw("select st_ymin(ST_Extent(geom)) from " . $layer . " where " . $code . " = '" . $value . "'")), 'st_ymin')[0];
-
-            // Retrieve the maximum x-coordinate of the bounding box of the geometry
-            $xmax = array_pluck(DB::select(DB::raw("select st_xmax(ST_Extent(geom)) from " . $layer . " where " . $code . " = '" . $value . "'")), 'st_xmax')[0];
-
-            // Retrieve the maximum y-coordinate of the bounding box of the geometry
-            $ymax = array_pluck(DB::select(DB::raw("select st_ymax(ST_Extent(geom)) from " . $layer . " where " . $code . " = '" . $value . "'")), 'st_ymax')[0];
-
-            // Retrieve the geometry itself as a WKT (Well-Known Text) string
-            $geom = array_pluck(DB::select(DB::raw("select ST_AsText(geom) AS geom from " . $layer . " where " . $code . " = '" . $value . "'")), 'geom')[0];
-
-            // Return an array containing the bounding box coordinates and the geometry
-            return array(
-                'xmin' => $xmin,
-                'ymin' => $ymin,
-                'xmax' => $xmax,
-                'ymax' => $ymax,
-                'geom' => $geom,
-            );
-
-
+        return $this->extentBounds($query) + [
+            'geom' => $query->selectRaw('ST_AsText(geom) AS geom')->first()?->geom,
+        ];
     }
     /**
      * Retrieves the extent and centroid coordinates of layer based on a given attribute value.
@@ -329,33 +267,15 @@ class MapsService {
      * @param mixed $value The attribute value.
      * @return array An array containing the extent (xmin, ymin, xmax, ymax) and centroid (lat, long) coordinates.
      */
-    public function polygonExtent($layer, $id, $value) {
+    public function polygonExtent($layer, $id, $value)
+    {
+        if ($layer !== 'low_income_communities_layer') {
+            throw new \InvalidArgumentException('Unsupported polygon extent layer.');
+        }
 
-            if($layer == 'low_income_communities_layer' ){
-            $val1 = "layer_info.low_income_communities";}
-             // Get the minimum X coordinate of the building extent
-            $xmin = array_pluck(DB::select(DB::raw("select st_xmin(ST_Extent(geom)) from $val1 where " . $id . " = '" . $value . "'")), 'st_xmin')[0];
-             // Get the minimum Y coordinate of the building extent
-            $ymin = array_pluck(DB::select(DB::raw("select st_ymin(ST_Extent(geom)) from $val1 where " . $id . " = '" . $value . "'")), 'st_ymin')[0];
-             // Get the maximum X coordinate of the building extent
-            $xmax = array_pluck(DB::select(DB::raw("select st_xmax(ST_Extent(geom)) from $val1 where " . $id . " = '" . $value . "'")), 'st_xmax')[0];
-             // Get the maximum Y coordinate of the building extent
-            $ymax = array_pluck(DB::select(DB::raw("select st_ymax(ST_Extent(geom)) from $val1 where " . $id . " = '" . $value . "'")), 'st_ymax')[0];
+        $query = DB::table('layer_info.low_income_communities')->where($id, '=', $value);
 
-            // Get the latitude and longitude of the centroid of the building
-            $lat = array_pluck(DB::select(DB::raw("select ST_Y (ST_Transform (ST_Centroid(geom), 4326)) as lat from $val1 where " . $id . " = '" . $value . "'")), 'lat')[0];
-            $long = array_pluck(DB::select(DB::raw("select ST_X (ST_Transform (ST_Centroid(geom), 4326)) as long from $val1 where " . $id . " = '" . $value . "'")), 'long')[0];
-
-            // Return an array containing the extent coordinates and centroid coordinates
-            return array(
-                'xmin' => $xmin,
-                'ymin' => $ymin,
-                'xmax' => $xmax,
-                'ymax' => $ymax,
-                'lat' => $lat,
-                'long' => $long,
-            );
-
+        return $this->extentWithCoordinates($query, 'ST_Centroid(geom)');
     }
     /**
      * Returns the extent of containment survey based on given parameters.
@@ -394,28 +314,29 @@ class MapsService {
      * @param mixed $value The value to filter points by.
      * @return array The extent of points represented as an associative array with keys 'xmin', 'ymin', 'xmax', 'ymax'.
      */
-    public function pointsExtent($layer, $id, $value) {
+    public function pointsExtent($layer, $id, $value)
+    {
+        return $this->extentBounds(DB::table($layer)->where($id, '=', $value));
+    }
 
-           // Extracting the minimum x-coordinate of the bounding box of a geometry
-            $xmin = array_pluck(DB::select(DB::raw("select st_xmin(ST_Extent(geom)) from " . $layer . " where " . $id . " = '" . $value . "'")), 'st_xmin')[0];
+    private function extentBounds(\Illuminate\Database\Query\Builder $query): array
+    {
+        return (array) (clone $query)->selectRaw(
+            'ST_XMin(ST_Extent(geom)) AS xmin, ST_YMin(ST_Extent(geom)) AS ymin,
+             ST_XMax(ST_Extent(geom)) AS xmax, ST_YMax(ST_Extent(geom)) AS ymax'
+        )->first();
+    }
 
-            // Extracting the minimum y-coordinate of the bounding box of a geometry
-            $ymin = array_pluck(DB::select(DB::raw("select st_ymin(ST_Extent(geom)) from " . $layer . " where " . $id . " = '" . $value . "'")), 'st_ymin')[0];
+    private function extentWithCoordinates(\Illuminate\Database\Query\Builder $query, string $geometry): array
+    {
+        $coordinates = (clone $query)->selectRaw(
+            "ST_Y(ST_Transform($geometry, 4326)) AS lat, ST_X(ST_Transform($geometry, 4326)) AS long"
+        )->first();
 
-            // Extracting the maximum x-coordinate of the bounding box of a geometry
-            $xmax = array_pluck(DB::select(DB::raw("select st_xmax(ST_Extent(geom)) from " . $layer . " where " . $id . " = '" . $value . "'")), 'st_xmax')[0];
-
-            // Extracting the maximum y-coordinate of the bounding box of a geometry
-            $ymax = array_pluck(DB::select(DB::raw("select st_ymax(ST_Extent(geom)) from " . $layer . " where " . $id . " = '" . $value . "'")), 'st_ymax')[0];
-
-            // Returning the extracted coordinates as an associative array
-            return array(
-                'xmin' => $xmin,
-                'ymin' => $ymin,
-                'xmax' => $xmax,
-                'ymax' => $ymax,
-            );
-
+        return $this->extentBounds($query) + [
+            'lat' => $coordinates?->lat,
+            'long' => $coordinates?->long,
+        ];
     }
 
     /**

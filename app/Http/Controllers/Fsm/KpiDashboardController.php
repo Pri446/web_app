@@ -89,12 +89,14 @@ class KpiDashboardController extends Controller
         
         if(!empty($service_provider_id))
             {
-                $whereServiceProviderID = "a.service_provider_id = " . $service_provider_id;
+                $whereServiceProviderID = "a.service_provider_id = ?";
+                $serviceProviderBindings = [$service_provider_id];
             }
         else
             {
                 // If the service_provider_id is empty, set a condition that always evaluates to true
                 $whereServiceProviderID = "1 = 1";
+                $serviceProviderBindings = [];
             }
         
         // Constructing the base query to retrieve data related to applications, emptyings, sludge collections, feedbacks, and service providers
@@ -113,7 +115,7 @@ class KpiDashboardController extends Controller
                     'f.wear_ppe',
                     'f.fsm_service_quality as quality')
                 
-            ->whereRaw($whereServiceProviderID)
+            ->whereRaw($whereServiceProviderID, $serviceProviderBindings)
             ->whereNull('a.deleted_at');
 
         
@@ -145,11 +147,15 @@ class KpiDashboardController extends Controller
 
                 //Response Time
                 // query to retrieve the average time between application date and emptied date  for each year,  where the application date year matches the selected year and optionally by service provider ID.
-                $response = DB::select(DB::raw(" SELECT  EXTRACT(YEAR FROM a.application_date) AS year, AVG(AGE(e.emptied_date, a.application_date)) AS time FROM fsm.applications AS a JOIN fsm.emptyings AS e ON a.id = e.application_id WHERE    EXTRACT (YEAR FROM a.application_date) = $select_year and $whereServiceProviderID GROUP BY year "));
+                $response = DB::select("SELECT EXTRACT(YEAR FROM a.application_date) AS year,
+                        AVG(AGE(e.emptied_date, a.application_date)) AS time
+                    FROM fsm.applications AS a JOIN fsm.emptyings AS e ON a.id = e.application_id
+                    WHERE EXTRACT(YEAR FROM a.application_date) = ? AND $whereServiceProviderID GROUP BY year",
+                    [$select_year, ...$serviceProviderBindings]);
 
                 // Inclusion
                 // query to retrieve the total application count for buildings within low-income communities,  where the application date year matches the selected year and optionally by service provider
-                $inclusion = DB::select(DB::raw("SELECT
+                $inclusion = DB::select("SELECT
                         SUM(application_count) AS total_application_count
                     FROM
                         (SELECT
@@ -166,18 +172,18 @@ class KpiDashboardController extends Controller
                             emptyings.application_id IN (
                                 SELECT a.id
                                 FROM fsm.applications AS a
-                                WHERE buildings.bin = a.bin and EXTRACT(year FROM a.application_date) = $select_year and  $whereServiceProviderID
+                                WHERE buildings.bin = a.bin and EXTRACT(year FROM a.application_date) = ? and $whereServiceProviderID
                             )
                         GROUP BY
                             buildings.geom) AS subquery;
-                    "));
+                    ", [$select_year, ...$serviceProviderBindings]);
                 $inclusionValue = $inclusion[0]->total_application_count;
 
                 //FSCR
                 $fscr = $this->fscr($select_year);
                 
                 // query to retrieve the total volume of sludge emptied,  where the application date year matches the selected year and optionally by service provider
-                $sludgeCount = DB::select(DB::raw("
+                $sludgeCount = DB::select("
                             SELECT
                                 SUM(volume_of_sludge) AS sCount
                             FROM
@@ -185,8 +191,8 @@ class KpiDashboardController extends Controller
                             LEFT JOIN
                                 fsm.applications as a ON a.id = emptyings.application_id
                             WHERE
-                                EXTRACT(YEAR FROM a.application_date) = $select_year and $whereServiceProviderID
-                        "));
+                                EXTRACT(YEAR FROM a.application_date) = ? and $whereServiceProviderID
+                        ", [$select_year, ...$serviceProviderBindings]);
 
                 // Query to retrieve key performance indicators along with their targets for the selected year
                 $kpiResults = DB::table('fsm.key_performance_indicators AS i')->leftJoin('fsm.kpi_targets AS t', 'i.id', '=', 't.indicator_id')->select('i.indicator', 'i.id', 't.target', 't.year')->where('t.year', '=', $select_year)->whereNull('t.deleted_at')->orderBy('i.indicator')->get();
@@ -269,7 +275,7 @@ class KpiDashboardController extends Controller
                          's.id as sludge_collection_id',
                           'f.wear_ppe', 
                           'f.fsm_service_quality as quality')
-                          ->whereRaw($whereServiceProviderID)
+                          ->whereRaw($whereServiceProviderID, $serviceProviderBindings)
                           ->whereYear('application_date','=', $select_year)
                           ->whereBetween('application_date', [$quarter->starttime, $quarter->endtime])
                             ->orWhereDate('application_date', '=', $quarter->starttime)
@@ -281,41 +287,42 @@ class KpiDashboardController extends Controller
 
                     //Response Time
                     // query to retrieve the average time between application date and emptied date  for each year,  where the application date year matches the specified quarter and optionally by service provider ID.
-                    $time = DB::select(DB::raw(" SELECT AVG(AGE(e.emptied_date, a.application_date)) AS time FROM fsm.applications AS a
-                            JOIN fsm.emptyings AS e ON a.id = e.application_id WHERE EXTRACT(YEAR FROM a.application_date) = $select_year
-                            AND ( (a.application_date BETWEEN '$quarter->starttime' AND '$quarter->endtime')
-                                OR (DATE(a.application_date) = '$quarter->starttime')
-                                OR  (DATE(a.application_date) = '$quarter->endtime') )
+                    $quarterBindings = [$quarter->starttime, $quarter->endtime, $quarter->starttime, $quarter->endtime];
+                    $time = DB::select(" SELECT AVG(AGE(e.emptied_date, a.application_date)) AS time FROM fsm.applications AS a
+                            JOIN fsm.emptyings AS e ON a.id = e.application_id WHERE EXTRACT(YEAR FROM a.application_date) = ?
+                            AND ( (a.application_date BETWEEN ? AND ?)
+                                OR (DATE(a.application_date) = ?)
+                                OR  (DATE(a.application_date) = ?) )
                             AND $whereServiceProviderID
-                        "));
+                        ", [$select_year, ...$quarterBindings, ...$serviceProviderBindings]);
                     $response = $time[0]->time;
 
                     //Inclusion
                      // query to retrieve the total application count for buildings within low-income communities,  where the application date year matches the specified quarter and optionally by service provider
-                    $inclusion = DB::select(DB::raw("SELECT SUM(application_count) AS total_application_count
+                    $inclusion = DB::select("SELECT SUM(application_count) AS total_application_count
                         FROM (SELECT COUNT(emptyings.application_id) AS application_count
                             FROM building_info.buildings AS buildings
                             JOIN  layer_info.low_income_communities AS communities
                             ON ST_Within(buildings.geom, communities.geom)
                             LEFT JOIN fsm.emptyings AS emptyings
-                            ON emptyings.application_id IN ( SELECT a.id FROM fsm.applications AS a WHERE buildings.bin = a.bin and EXTRACT(year FROM a.application_date) = $select_year and $whereServiceProviderID  AND (
-                                (a.application_date BETWEEN '$quarter->starttime' AND '$quarter->endtime')
-                                OR (DATE(a.application_date) = '$quarter->starttime')
-                                OR (DATE(a.application_date) = '$quarter->endtime')
-                            ))  GROUP BY buildings.geom) AS subquery"));
+                            ON emptyings.application_id IN ( SELECT a.id FROM fsm.applications AS a WHERE buildings.bin = a.bin and EXTRACT(year FROM a.application_date) = ? and $whereServiceProviderID  AND (
+                                (a.application_date BETWEEN ? AND ?)
+                                OR (DATE(a.application_date) = ?)
+                                OR (DATE(a.application_date) = ?)
+                            ))  GROUP BY buildings.geom) AS subquery", [$select_year, ...$serviceProviderBindings, ...$quarterBindings]);
                     $inclusionValue = $inclusion[0]->total_application_count;
 
                     //FSCR
                     $fscr = $this->fscr($select_year);
 
                     // query to retrieve the total volume of sludge emptied,  where the application date year matches  the specified quarter and optionally by service provider
-                    $sludgeCount = DB::select(DB::raw("SELECT SUM(volume_of_sludge) AS sCount
+                    $sludgeCount = DB::select("SELECT SUM(volume_of_sludge) AS sCount
                                     FROM fsm.emptyings  LEFT JOIN fsm.applications as a ON a.id = emptyings.application_id
-                                    WHERE  EXTRACT(YEAR FROM a.application_date) = $select_year and $whereServiceProviderID AND (
-                                    (a.application_date BETWEEN '$quarter->starttime' AND '$quarter->endtime')
-                                                OR(DATE(a.application_date) = '$quarter->starttime')
-                                                OR(DATE(a.application_date) = '$quarter->endtime'))
-                                    "));
+                                    WHERE  EXTRACT(YEAR FROM a.application_date) = ? and $whereServiceProviderID AND (
+                                    (a.application_date BETWEEN ? AND ?)
+                                                OR(DATE(a.application_date) = ?)
+                                                OR(DATE(a.application_date) = ?))
+                                    ", [$select_year, ...$serviceProviderBindings, ...$quarterBindings]);
                     $sludgeCount = $sludgeCount[0]->scount;
 
                     // Count the number of applications 
@@ -437,24 +444,29 @@ class KpiDashboardController extends Controller
 
                         //Response Time
                         // query to retrieve the average time between application date and emptied date  for each year,  where the application date year matches the years and optionally by service provider ID.
-                        $response = DB::select(DB::raw(" SELECT  EXTRACT(YEAR FROM a.application_date) AS year, AVG(AGE(e.emptied_date, a.application_date)) AS time FROM fsm.applications AS a JOIN fsm.emptyings AS e ON a.id = e.application_id WHERE EXTRACT (YEAR FROM a.application_date) = $year and $whereServiceProviderID GROUP BY year "));
+                        $response = DB::select("SELECT EXTRACT(YEAR FROM a.application_date) AS year,
+                                AVG(AGE(e.emptied_date, a.application_date)) AS time
+                            FROM fsm.applications AS a JOIN fsm.emptyings AS e ON a.id = e.application_id
+                            WHERE EXTRACT(YEAR FROM a.application_date) = ? AND $whereServiceProviderID GROUP BY year",
+                            [$year, ...$serviceProviderBindings]);
                     
                         //Inclusion
                          // query to retrieve the total application count for buildings within low-income communities,  where the application date year matches the year and optionally by service provider
-                        $inclusion = DB::select(DB::raw("SELECT SUM(application_count) AS total_application_count
+                        $inclusion = DB::select("SELECT SUM(application_count) AS total_application_count
                             FROM (SELECT COUNT(emptyings.application_id) AS application_count FROM building_info.buildings AS buildings JOIN layer_info.low_income_communities AS communities
                             ON ST_Within(buildings.geom, communities.geom) LEFT JOIN
                             fsm.emptyings AS emptyings  ON emptyings.application_id IN ( SELECT a.id FROM fsm.applications AS a
-                                WHERE buildings.bin = a.bin and EXTRACT(year FROM a.application_date) = $year and $whereServiceProviderID
-                            ) GROUP BY buildings.geom) AS subquery; "));
+                                WHERE buildings.bin = a.bin and EXTRACT(year FROM a.application_date) = ? and $whereServiceProviderID
+                            ) GROUP BY buildings.geom) AS subquery; ", [$year, ...$serviceProviderBindings]);
                         $inclusionValue = $inclusion[0]->total_application_count;
 
                         //FSCR
                         $fscr = $this->fscr($year);
 
                         // query to retrieve the total volume of sludge emptied,  where the application date year matches the year and optionally by service provider
-                        $sludgeCount = DB::select(DB::raw(" SELECT SUM(volume_of_sludge) AS sCount  FROM fsm.emptyings LEFT JOIN fsm.applications as a ON a.id = emptyings.application_id
-                            WHERE EXTRACT(YEAR FROM a.application_date) = $year  and $whereServiceProviderID "));
+                        $sludgeCount = DB::select("SELECT SUM(volume_of_sludge) AS sCount FROM fsm.emptyings LEFT JOIN fsm.applications as a ON a.id = emptyings.application_id
+                            WHERE EXTRACT(YEAR FROM a.application_date) = ? AND $whereServiceProviderID",
+                            [$year, ...$serviceProviderBindings]);
                         $sludgeCount = $sludgeCount[0]->scount;
 
                         $yearlyCounts[$year] = [
