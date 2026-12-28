@@ -67,7 +67,7 @@ class BuildContainExport implements FromView, WithTitle, WithEvents
                 ";
 
                 // Execute the query using parameter binding for the geometry and buffer distance
-                $results = DB::select(DB::raw($buildingQuery), [
+                $results = DB::select($buildingQuery, [
                     'polygon' => $polygon, // Bind the current geometry
                     'bufferDistancePolygon' => $bufferDisancePolygon, // Bind the buffer distance
                 ]);
