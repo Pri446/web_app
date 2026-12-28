@@ -80,7 +80,7 @@ class ContainmentsListExport implements FromView, WithTitle, WithEvents
                 ";
 
                 // Execute the query using parameter bindings to avoid SQL injection
-                $results = DB::select(DB::raw($containmentQuery), [
+                $results = DB::select($containmentQuery, [
                     'polygon' => $polygon,
                     'bufferDistancePolygon' => $bufferDisancePolygon
                 ]);

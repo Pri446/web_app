@@ -39,6 +39,8 @@ class Application extends Model
         'sludge_collection_status' => 'integer',
         'emptying_status' => 'integer',
         'is_anf' => 'boolean',
+        'application_date' => 'datetime',
+        'proposed_emptying_date' => 'datetime',
     ];
 
     /**
@@ -61,19 +63,6 @@ class Application extends Model
         'customer_name',
         'customer_gender',
         'customer_contact',
-    ];
-
-    /**
-     * The table name along with the schema.
-     *
-     * @var String
-     */
-    protected $dates = [
-        'created_at',
-        'updated_at',
-        'deleted_at',
-        'application_date',
-        'proposed_emptying_date',
     ];
 
     /**

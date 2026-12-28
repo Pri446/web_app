@@ -177,7 +177,10 @@ class CtptServiceClass{
         $info->fee_collected= $request->fee_collected ?? null;
         $info->amount_of_fee_collected= $request->amount_of_fee_collected ? $request->amount_of_fee_collected : null;
         $info->frequency_of_fee_collected= $request->frequency_of_fee_collected ? $request->frequency_of_fee_collected : null;
-        $centroid = DB::select(DB::raw("SELECT (ST_AsText(st_centroid(st_union(geom)))) AS central_point FROM building_info.buildings WHERE bin = '$request->bin'"));
+        $centroid = DB::select(
+            'SELECT ST_AsText(ST_Centroid(ST_Union(geom))) AS central_point FROM building_info.buildings WHERE bin = ?',
+            [$request->bin]
+        );
         $info->geom = DB::raw("ST_GeomFromText('".$centroid[0]->central_point."', 4326)");
        
         $info->save();
@@ -217,7 +220,10 @@ class CtptServiceClass{
             $info->fee_collected = $request->fee_collected ?? null;
             $info->amount_of_fee_collected= $request->amount_of_fee_collected ?? null;
             $info->frequency_of_fee_collected= $request->frequency_of_fee_collected ?? null;
-            $centroid = DB::select(DB::raw("SELECT (ST_AsText(st_centroid(st_union(geom)))) AS central_point FROM building_info.buildings WHERE bin = '$request->bin'"));
+            $centroid = DB::select(
+                'SELECT ST_AsText(ST_Centroid(ST_Union(geom))) AS central_point FROM building_info.buildings WHERE bin = ?',
+                [$request->bin]
+            );
             $info->geom = DB::raw("ST_GeomFromText('".$centroid[0]->central_point."', 4326)");
             $info->save();
 
