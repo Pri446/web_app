@@ -45,11 +45,13 @@ class Emptying extends Model
     protected $dontKeepRevisionOf = ['emptied_date', 'service_provider ', 'receipt_image', 'house_image'];
 
     /**
-     * The columns with dates.
+     * The attributes that should be cast.
      *
-     * @var String
+     * @var array
      */
-    protected $dates = ['created_at', 'updated_at', 'deleted_at', 'emptied_date'];
+    protected $casts = [
+        'emptied_date' => 'datetime',
+    ];
 
     /**
      * The fillable fields for mass assignment.
