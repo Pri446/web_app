@@ -38,6 +38,7 @@ return [
 
     'mapfish' => [
         'print_url' => env('MAPFISH_PRINT_URL'),
+        'wms_url' => env('MAPFISH_WMS_URL'),
     ],
 
 ];

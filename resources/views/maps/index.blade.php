@@ -1507,8 +1507,8 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
                         <div class="form-group">
                         <label class="control-label">{{ __('Orientation') }}</label>
                         <select class="form-control " id="box_orientation">
-                            <!--<option value="portrait" selected>Portrait</option>-->
-                            <option value="landscape" >Landscape</option>
+                            <option value="landscape" selected>{{ __("Landscape") }}</option>
+                            <option value="portrait">{{ __("Portrait") }}</option>
                         </select>
                         </div>
                     </div>
@@ -5368,11 +5368,15 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
                 // debugger;
 
                 var printBounds = eLayer.print_box_layer.layer.getSource().getExtent();
-                var printBoundsTransform = ol.proj.transformExtent(printBounds,'EPSG:3857','EPSG:4326');
+                var printCenter = ol.proj.transform(
+                    ol.extent.getCenter(printBounds),
+                    'EPSG:3857',
+                    'EPSG:4326'
+                );
                 var HIS = moment().format('LTS');
                 var date = moment().format('L');
                 var fulldate = moment().format('LLLL');
-                var LAYOUT_NAME = print_paper_size + " Portrait";
+                var LAYOUT_NAME = print_paper_size + (box_orientation === "landscape" ? " Landscape" : " Portrait");
 
                 var json = {
 
@@ -5408,7 +5412,7 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
                     pages: [
                         {
 
-                            bbox: printBoundsTransform,
+                            center: printCenter,
                             mapTitle: print_map_title,
                             scale: print_scale,
                             dpi: print_dpi,
@@ -5789,48 +5793,17 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
                 });
 
 
-            function getHeightWidthPrintBox(print_scale, print_paper_size, print_dpi, orientation){
+            function getHeightWidthPrintBox(scale, paperSize, orientation) {
+                // These dimensions match the MapFish map blocks, in PDF points.
+                const portrait = orientation === 'portrait';
+                const width = portrait ? (paperSize === 'A3' ? 760 : 520) : 700;
+                const height = paperSize === 'A3' ? (portrait ? 1010 : 500) : (portrait ? 680 : 400);
+                const groundMetersPerPoint = scale * 0.0254 / 72;
 
-                //  Calculation of print_dpi_x
-                //  If dpi = 300
-                //  300 DPI | PPI (Px per inch) = 1 / 300 inch per px
-                //  inch to mm (per px)
-                //  1 / 300 * 25.4 mm per px  (1 inch = 25.4 mm)
-                //  = 0.846 mm (= 0.00085 m)
-
-                var print_dpi_x_mm = 1 / print_dpi * 25.4 ; //mm per px
-                var print_dpi_x_m = print_dpi_x_mm / 1000 ; //m per px
-
-                if (print_paper_size == 'A4') {
-                    // paper size in mm
-                    var paper_length_mm = 297;
-                    var paper_breadth_mm = 210;
-                }
-                if (print_paper_size == 'A3') {
-                    // paper size in mm
-                    var paper_length_mm = 420;
-                    var paper_breadth_mm = 297;
-                }
-
-                if (orientation == 'landscape') {
-                    var image_width_mm = paper_length_mm ;
-                    var image_height_mm = paper_breadth_mm ;
-                    var image_width_mm = 260;
-                    var image_height_mm = 150;
-                } else {
-                    // orientation == 'portrait'
-                    var image_width_mm = paper_breadth_mm ;
-                    var image_height_mm = paper_length_mm ;
-                }
-
-                var map_real_width_m = print_scale * image_width_mm / 1000;
-                var map_real_height_m = print_scale * image_height_mm / 1000;
-
-                var dimension = new Array();
-                    dimension['W'] = map_real_width_m;
-                    dimension['H'] = map_real_height_m;
-
-                return dimension;
+                return {
+                    W: width * groundMetersPerPoint,
+                    H: height * groundMetersPerPoint,
+                };
             }
 
 
@@ -6805,10 +6778,8 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
           function printBox(){
                 let print_scale = $("#print_scale").val();
                 let print_paper_size = $("#print_paper_size").val();
-                let print_dpi = $("#print_dpi").val();
                 let orientation = $("#box_orientation").val();
-                //**calculate coordinates of rectangular print box */
-                var dimension = getHeightWidthPrintBox(print_scale, print_paper_size, print_dpi, orientation);
+                var dimension = getHeightWidthPrintBox(print_scale, print_paper_size, orientation);
                 var center = map.getView().getCenter();
 
                 var x1 = ( center[0] - ( dimension['W'] / 2 ) );
@@ -9321,7 +9292,7 @@ $.ajax({
 
                 if (layer == 'buildings_layer')
                 {
-                    params.PROPERTYNAME = 'bin,owner_name,nid,owner_gender,owner_contact,building_associated_to,ward,road_code,house_number,house_locality,tax_code,structure_type_name,surveyed_date,construction_year,floor_count,functional_use_name,use_category_name,office_business_name,household_served,male_population,female_population,other_population,population_served,diff_abled_male_pop,diff_abled_female_pop,diff_abled_others_pop,lic_community,lic_community,water_source_name,water_customer_id,watersupply_pipe_code,well_presence_status,distance_from_well,swm_customer_id,toilet_status,toilet_count,household_with_private_toilet,population_with_private_toilet,building_sanitation_system,sewer_code,drain_code,desludging_vehicle_accessible,estimated_area,toilet_name,verification_status,house_image'
+                    params.PROPERTYNAME = 'bin,owner_name,nid,owner_gender,owner_contact,building_associated_to,ward,road_code,house_number,house_locality,tax_code,structure_type_name,surveyed_date,construction_year,floor_count,functional_use_name,use_category_name,office_business_name,household_served,male_population,female_population,other_population,population_served,diff_abled_male_pop,diff_abled_female_pop,diff_abled_others_pop,lic_community,water_source_name,water_customer_id,watersupply_pipe_code,well_presence_status,distance_from_well,swm_customer_id,toilet_status,toilet_count,household_with_private_toilet,population_with_private_toilet,building_sanitation_system,sewer_code,drain_code,desludging_vehicle_accessible,estimated_area,toilet_name,verification_status,house_image'
                     // 'bin,house_number,house_locality,ward,road_code,estimated_area,floor_count,household_served,population_served,office_business_name,building_associated_to,well_presence_status,toilet_status,toilet_count,sewer_code,drain_code,surveyed_date,tax_code,desludging_vehicle_accessible,construction_year,distance_from_well,owner_name,owner_gender,owner_contact,nid,functional_use_name,structure_type_type,use_category_name,sanitation_system_technology_name,water_source_source,house_image'; 
                 }
 
@@ -11336,7 +11307,7 @@ $.ajax({
             const customFilename = layerFilenames[selectedLayer] || selectedLayer;
 
             const setExportLink = (format, ext) => {
-                exportLink += `&outputFormat=${format}`;
+                exportLink += `&outputFormat=${encodeURIComponent(format)}`;
                 if (ext) exportLink += `&format_options=filename:${customFilename}.${ext}`;
                 window.open(exportLink);
             };
@@ -11792,7 +11763,8 @@ $.ajax({
 
             // Map exports intentionally omit encrypted owner PII. Controlled PII
             // exports are handled by the authenticated Property Tax workflow.
-            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_tax_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=tax_code,bin,ward,due_year,geom&outputFormat=" + outputFormat;
+            var requestOutputFormat = outputFormat;
+            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_tax_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=tax_code,bin,ward,due_year,geom&outputFormat=" + encodeURIComponent(requestOutputFormat);
 
             if (format === 'csv') {
                 fetch(exportLink)
@@ -11872,7 +11844,8 @@ $.ajax({
 
                 var outputFormat = format === 'csv' ? 'CSV' : (format === 'kml' ? 'KML' : 'SHAPE-ZIP');
 
-            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_water_payment_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=water_customer_id,bin,tax_code,ward,customer_name,customer_contact,due_year,geom&outputFormat=" + outputFormat;
+            var requestOutputFormat = outputFormat;
+            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_water_payment_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=water_customer_id,bin,tax_code,ward,customer_name,customer_contact,due_year,geom&outputFormat=" + encodeURIComponent(requestOutputFormat);
 
                 if (format === 'csv') {
                     fetch(exportLink)
@@ -11953,7 +11926,8 @@ $.ajax({
 
                 var outputFormat = format === 'csv' ? 'CSV' : (format === 'kml' ? 'KML' : 'SHAPE-ZIP');
 
-            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_swm_payment_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=swm_customer_id,bin,ward,customer_name,customer_contact,due_year,geom&outputFormat=" + outputFormat;
+            var requestOutputFormat = outputFormat;
+            var exportLink = gurl_wfs + "?request=GetFeature&service=WFS&version=1.0.0&typeName=" + workspace + ":buildings_swm_payment_status_layer&CQL_FILTER=deleted_at is null AND " + checklistparam + "&PROPERTYNAME=swm_customer_id,bin,ward,customer_name,customer_contact,due_year,geom&outputFormat=" + encodeURIComponent(requestOutputFormat);
 
                 if (format === 'csv') {
                     fetch(exportLink)
