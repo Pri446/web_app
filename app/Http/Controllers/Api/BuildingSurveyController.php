@@ -74,7 +74,7 @@ class BuildingSurveyController extends Controller
         } catch(\Exception $e) {
             return response()->json([
                 'status' => 500,
-                'error' => $e->getMessage()
+                'error' => $this->surveyErrorMessage($e)
             ], 500);
         }
     }
@@ -168,7 +168,7 @@ class BuildingSurveyController extends Controller
         } catch (\Throwable $th) {
             return response()->json([
                 'success' => false,
-                'message' => $th->getMessage(),
+                'message' => $this->surveyErrorMessage($th),
             ], 500);
         }
     }
@@ -233,7 +233,7 @@ class BuildingSurveyController extends Controller
         } catch(\Exception $e) {
             return response()->json([
                 'status' => 500,
-                'error' => $e->getMessage()
+                'error' => $this->surveyErrorMessage($e)
             ], 500);
         }
     }
@@ -322,9 +322,19 @@ class BuildingSurveyController extends Controller
             }
             return response()->json([
                 'status' => false,
-                'message' => $th->getMessage()
+                'message' => $this->surveyErrorMessage($th)
             ], 500);
         }
+    }
+
+    private function surveyErrorMessage(\Throwable $exception): string
+    {
+        if ($exception instanceof \Illuminate\Validation\ValidationException) {
+            return $exception->validator->errors()->first();
+        }
+
+        report($exception);
+        return __('Unable to process the survey request. Please try again later.');
     }
 
     public function saveContainment(ContainmentSurveyRequest $request){
@@ -335,7 +345,7 @@ class BuildingSurveyController extends Controller
         } catch (\Throwable $th){
             return response()->json([
                 'status' => false,
-                'message' => $th->getMessage()
+                'message' => $this->surveyErrorMessage($th)
             ], 500);
         }
         return [
@@ -367,7 +377,7 @@ class BuildingSurveyController extends Controller
         } catch (\Throwable $th) {
             return response()->json([
                 'status' => false,
-                'message' => $th->getMessage()
+                'message' => $this->surveyErrorMessage($th)
             ], 500);
         }
     }

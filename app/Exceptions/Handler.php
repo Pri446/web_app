@@ -47,14 +47,27 @@ class Handler extends ExceptionHandler
             
     public function render($request, Throwable $exception)
     {
-        if ($exception instanceof PostTooLargeException) {
+        if ($exception instanceof \PDOException) {
+            $response = $this->serverErrorResponse($request);
+        } elseif ($exception instanceof PostTooLargeException) {
              $response = redirect()->back()->with('error', 'The uploaded file is too large. Please upload a file smaller than the allowed size.' ); // 413 Payload Too Large
         } else {
             $response = parent::render($request, $exception);
+            if ($response->getStatusCode() === 500 &&
+                str_starts_with((string) $request->route()?->getAction('controller'), \App\Http\Controllers\Fsm\KpiDashboardController::class . '@')) {
+                $response = $this->serverErrorResponse($request);
+            }
         }
 
         $response->prepare($request);
 
         return app(PreventClickjacking::class)->applyHeaders($response);
+    }
+
+    private function serverErrorResponse($request)
+    {
+        return $request->expectsJson()
+            ? response()->json(['message' => __('Server Error')], 500)
+            : response()->view('errors.500', [], 500);
     }
 }

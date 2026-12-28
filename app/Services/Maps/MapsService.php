@@ -224,6 +224,7 @@ class MapsService {
      */
     public function containmentExtent($id, $value)
     {
+        abort_unless($id === 'id', 422, 'Invalid containment attribute.');
         $query = DB::table('fsm.containments')->where($id, '=', $value);
 
         return $this->extentWithCoordinates($query, 'geom');
@@ -238,6 +239,7 @@ class MapsService {
      */
     public function buildingExtent($public_id, $value)
     {
+        abort_unless(in_array($public_id, ['public_id', 'bin', 'house_number'], true), 422, 'Invalid building attribute.');
         $query = DB::table('building_info.buildings')->where($public_id, '=', $value);
 
         return $this->extentWithCoordinates($query, 'ST_Centroid(geom)');
@@ -254,6 +256,8 @@ class MapsService {
 
     public function lineStringExtent($layer, $code, $value)
     {
+        $tables = ['utility_info.roads', 'utility_info.drains', 'utility_info.sewers', 'utility_info.water_supplys'];
+        abort_unless($code === 'code' && in_array($layer, $tables, true), 422, 'Invalid network lookup.');
         $query = DB::table($layer)->where($code, '=', $value);
 
         return $this->extentBounds($query) + [
@@ -269,9 +273,7 @@ class MapsService {
      */
     public function polygonExtent($layer, $id, $value)
     {
-        if ($layer !== 'low_income_communities_layer') {
-            throw new \InvalidArgumentException('Unsupported polygon extent layer.');
-        }
+        abort_unless($layer === 'low_income_communities_layer' && $id === 'id', 422, 'Invalid community lookup.');
 
         $query = DB::table('layer_info.low_income_communities')->where($id, '=', $value);
 
@@ -316,6 +318,18 @@ class MapsService {
      */
     public function pointsExtent($layer, $id, $value)
     {
+        $columns = [
+            'layer_info.wards' => 'ward',
+            'layer_info.ward_overlay' => 'ward',
+            'layer_info.places' => 'id',
+            'fsm.treatment_plants' => 'id',
+            'public_health.waterborne_hotspots' => 'id',
+            'public_health.water_samples' => 'id',
+            'fsm.toilets' => 'id',
+        ];
+        $column = is_string($layer) ? ($columns[$layer] ?? null) : null;
+        abort_unless($column !== null && $id === $column, 422, 'Invalid map lookup.');
+
         return $this->extentBounds(DB::table($layer)->where($id, '=', $value));
     }
 

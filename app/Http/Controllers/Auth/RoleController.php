@@ -49,10 +49,14 @@ class RoleController extends Controller
 
     public function searchPermission(Request $request, $id)
     {
-        $search = $request->search;
+        $validated = $request->validate(['search' => ['nullable', 'string']]);
+        $search = $validated['search'] ?? '';
         $page_title = __('Edit Role');
         $role = Role::find($id);
-       $permission = DB::select("SELECT * FROM permissions WHERE LOWER(permissions.name) LIKE LOWER('%" . $search . "%')");
+        $permission = DB::select(
+            'SELECT * FROM permissions WHERE LOWER(permissions.name) LIKE LOWER(?)',
+            ['%' . $search . '%']
+        );
 
        $rolePermissions = DB::table("role_has_permissions")
        ->where("role_has_permissions.role_id",$id)

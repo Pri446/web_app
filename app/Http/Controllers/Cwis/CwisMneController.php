@@ -129,7 +129,7 @@ class CwisMneController extends Controller
     {
 
         $validated = validator(['year' => $year], [
-            'year' => ['required', 'integer'],
+            'year' => ['required', 'integer', 'between:1,9999'],
         ])->validate();
         $country = app(\App\Services\Cwis\CwisIndicatorService::class)->activeCountry();
         app(\App\Services\Cwis\CwisEquityWorkflowService::class)->requireApproval((int) $validated['year'], $country);
@@ -207,7 +207,7 @@ class CwisMneController extends Controller
 
     public function createIndex(Request $request)
     {
-        $validated = $request->validate(['year' => ['required', 'integer']]);
+        $validated = $request->validate(['year' => ['required', 'integer', 'between:1,9999']]);
         $year = $validated['year'];
 
         $page_title = __("Data Framework for Monitoring and Evaluation");

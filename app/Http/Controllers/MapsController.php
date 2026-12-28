@@ -26,7 +26,6 @@ use App\Models\TaxPaymentInfo\DueYear;
 use DB;
 use App\Models\BuildingInfo\FunctionalUse;
 use App\Models\BuildingInfo\UseCategory;
-use App\ContainmentSurvey;
 use App\Models\Fsm\Emptying;
 use App\Models\Fsm\Feedback;
 use App\Models\Fsm\Containment;
@@ -43,6 +42,23 @@ use Throwable;
 class MapsController extends Controller
 {
     private $excel;
+    private const EXTENT_ATTRIBUTES = [
+        'containments_layer' => ['public_id'],
+        'buildings_layer' => ['public_id', 'bin', 'house_number'],
+        'low_income_communities_layer' => ['id'],
+        'roadlines_layer' => ['code'],
+        'drains_layer' => ['code'],
+        'sewerlines_layer' => ['code'],
+        'watersupply_network_layer' => ['code'],
+        'ward_overlay' => ['ward'],
+        'wards_layer' => ['ward'],
+        'places_layer' => ['id'],
+        'treatmentplants_layer' => ['id'],
+        'waterborne_hotspots_layer' => ['id'],
+        'water_samples_layer' => ['id'],
+        'toilets_layer' => ['id'],
+    ];
+
     protected MapsService $mapsService;
     protected ApprovedWmsService $approvedWmsService;
 
@@ -241,8 +257,15 @@ class MapsController extends Controller
     public function getExtent()
     {
 
-        $requestedLayer =  request()->layer;
+        $requestedLayer = request()->layer;
         $atrribute = request()->atrribute;
+
+        abort_unless(is_string($requestedLayer), 422, 'Invalid map layer.');
+        // Validate the public field before translating containment public IDs to internal IDs.
+        // No verified survey table or public lookup key is configured.
+        abort_if($requestedLayer === 'containment_surveys', 404, 'Survey map lookup unavailable.');
+        $allowed = self::EXTENT_ATTRIBUTES[$requestedLayer] ?? null;
+        abort_unless($allowed !== null && in_array($atrribute, $allowed, true), 422, 'Invalid map attribute.');
 
         $value = request()->value;
         if (in_array($requestedLayer, array("containments_layer"))) {
@@ -278,9 +301,6 @@ class MapsController extends Controller
                 $layer = "utility_info.water_supplys";
             }
             $data = $this->mapsService->lineStringExtent($layer, $atrribute, $value);
-
-        } else if (in_array($requestedLayer, array("containment_surveys"))) {
-            $data = $this->mapsService->containmentSurveyExtent($atrribute, $value);
 
         } else {
 
@@ -893,20 +913,21 @@ class MapsController extends Controller
 
         $results = [];
         if (in_array($layer, ['places_layer', 'roadlines_layer', 'house_number','bin']) && $keywords) {
+            $bindings = ['%' . $keywords . '%'];
             if ($layer == 'places_layer') {
                 // Querying the database for places matching the provided keywords
-                $results = array_pluck(DB::select("SELECT DISTINCT name FROM layer_info.places WHERE deleted_at is null AND LOWER(name) LIKE LOWER('%" . $keywords . "%') AND geom IS NOT NULL LIMIT 10"), 'name');
+                $results = array_pluck(DB::select("SELECT DISTINCT name FROM layer_info.places WHERE deleted_at is null AND LOWER(name) LIKE LOWER(?) AND geom IS NOT NULL LIMIT 10", $bindings), 'name');
             } else if ($layer == 'roadlines_layer') {
                  // Querying the database for roadlines matching the provided keywords
-                $results = array_pluck(DB::select("SELECT DISTINCT name FROM utility_info.roads WHERE deleted_at is null AND LOWER(name) LIKE LOWER('%" . $keywords . "%') AND geom IS NOT NULL LIMIT 10"), 'name');
+                $results = array_pluck(DB::select("SELECT DISTINCT name FROM utility_info.roads WHERE deleted_at is null AND LOWER(name) LIKE LOWER(?) AND geom IS NOT NULL LIMIT 10", $bindings), 'name');
             }
             else if ($layer == 'house_number') {
                 // Querying the database for house address matching the provided keywords
-               $results = array_pluck(DB::select("SELECT house_number FROM building_info.buildings WHERE deleted_at is null AND LOWER(house_number) LIKE LOWER('%" . $keywords . "%') AND geom IS NOT NULL LIMIT 10"), 'house_number');
+               $results = array_pluck(DB::select("SELECT house_number FROM building_info.buildings WHERE deleted_at is null AND LOWER(house_number) LIKE LOWER(?) AND geom IS NOT NULL LIMIT 10", $bindings), 'house_number');
            }
            else if ($layer == 'bin') {
             // Querying the database for house address matching the provided keywords
-           $results = array_pluck(DB::select("SELECT bin FROM building_info.buildings WHERE deleted_at is null AND LOWER(bin) LIKE LOWER('%" . $keywords . "%') AND geom IS NOT NULL LIMIT 10"), 'bin');
+           $results = array_pluck(DB::select("SELECT bin FROM building_info.buildings WHERE deleted_at is null AND LOWER(bin) LIKE LOWER(?) AND geom IS NOT NULL LIMIT 10", $bindings), 'bin');
        }
 
         }
@@ -1011,16 +1032,10 @@ class MapsController extends Controller
 
     public function getWardCenterCoordinates(Request $request)
     {
-        //  query to fetch ward geometry based on the provided ward number
-        $wardQuery = "SELECT ward, ST_AsText(geom) AS geom FROM layer_info.wards WHERE ward = $request->ward";
-    	$results = DB::select($wardQuery);
-        if(count($results) > 0) {
-            $row = $results[0];
-        }
-        return array(
-            'geom' => $row->geom,
-            'ward' => $request->ward
-        );
+        $ward = $request->validate(['ward' => ['required', 'integer', 'between:-2147483648,2147483647']])['ward'];
+        $row = DB::selectOne('SELECT ST_AsText(geom) AS geom FROM layer_info.wards WHERE ward = ?', [$ward]);
+        abort_unless($row, 404, 'Ward not found.');
+        return ['geom' => $row->geom, 'ward' => $ward];
     }
 
     /**
@@ -1031,17 +1046,15 @@ class MapsController extends Controller
      */
     public function getClipWardCenterCoordinates(Request $request)
     {
-        // SQL query to collect geometry of wards that are not in the provided list or are null
-        $wardQuery = "SELECT ST_AsText(ST_Collect(geom)) AS geom FROM layer_info.ward_overlay WHERE ward NOT IN ($request->ward) or ward is null";
-    	$results = DB::select($wardQuery);
-        // Check if there are any results
-        if(count($results) > 0) {
-            $row = $results[0];
-        }
-        return array(
-            'geom' => $row->geom,
-            'ward' => $request->ward
+        $ward = $request->validate(['ward' => ['required', 'integer', 'between:-2147483648,2147483647']])['ward'];
+        $row = DB::selectOne(
+            'SELECT ST_AsText(ST_Collect(geom)) AS geom FROM layer_info.ward_overlay
+             WHERE ward <> ? OR ward IS NULL
+             HAVING EXISTS (SELECT 1 FROM layer_info.ward_overlay WHERE ward = ? AND geom IS NOT NULL)',
+            [$ward, $ward]
         );
+        abort_unless($row, 404, 'Ward not found.');
+        return ['geom' => $row->geom, 'ward' => $ward];
     }
 
     /**

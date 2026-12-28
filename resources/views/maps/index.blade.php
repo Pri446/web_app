@@ -10860,11 +10860,26 @@ $.ajax({
 
 
             // Add handler to ward filter while removing other
+           var beforeWardView = null;
+           var wardSelection = 0;
            $('#filterward_select').on('change', function(e) {
                 e.preventDefault();
                 disableAllControls();
                 $('#print_modal').modal('hide');
                 var ward = $('#filterward_select').val();
+                var selection = ++wardSelection;
+                var view = map.getView();
+                if (!ward) {
+                    if (beforeWardView) {
+                        eLayer.searchResultMarkers.layer.getSource().clear();
+                        view.setCenter(beforeWardView.center);
+                        view.setZoom(beforeWardView.zoom);
+                        beforeWardView = null;
+                    }
+                    removeAjaxLoader();
+                    return;
+                }
+                beforeWardView = beforeWardView || {center: view.getCenter(), zoom: view.getZoom()};
 
                 if(eLayer.searchResultMarkers) {
                     eLayer.searchResultMarkers.layer.getSource().clear();
@@ -10884,6 +10899,11 @@ $.ajax({
                     type: 'get',
                     data: { ward: ward },
                     success: function(data){
+                        if (selection !== wardSelection) return;
+                        if (!data.geom) {
+                            handleZoomToExtent('ward_overlay', 'ward', data.ward, false, removeAjaxLoader, selection);
+                            return;
+                        }
                         var format = new ol.format.WKT();
                         var feature = format.readFeature(data.geom, {
                             dataProjection: 'EPSG:4326',
@@ -10902,9 +10922,7 @@ $.ajax({
                             })
                         );
                         eLayer.searchResultMarkers.layer.getSource().addFeature(feature);
-                        handleZoomToExtent('ward_overlay', 'ward', data.ward, false, function(){
-                            removeAjaxLoader();
-                        });
+                        handleZoomToExtent('ward_overlay', 'ward', data.ward, false, removeAjaxLoader, selection);
                     },
                     error: function(data) {
                         displayAjaxError();
@@ -12555,7 +12573,7 @@ $.ajax({
                 }
             }
 
-            function handleZoomToExtent(layer, field, val, showMarker, callback) {
+            function handleZoomToExtent(layer, field, val, showMarker, callback, selection) {
                 var url = '{{ url("maps/extent") }}' + '/' + layer + '/' + field + '/' + val;
 
                 $.ajax({
@@ -12566,6 +12584,7 @@ $.ajax({
 
                     },
                     success: function (dataResponse) {
+                        if (selection !== undefined && selection !== wardSelection) return;
                         var extent = ol.proj.transformExtent([parseFloat(dataResponse.xmin), parseFloat(dataResponse.ymin), parseFloat(dataResponse.xmax), parseFloat(dataResponse.ymax)], 'EPSG:4326', 'EPSG:3857');
                         map.getView().fit(extent);
 
