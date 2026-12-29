@@ -179,14 +179,6 @@ $(document).ready(function() {
 
         }
     }).trigger('change');
-
-    $('.date').focus(function(){
-        $(this).blur();
-
-
-        });
-
-        });
-
+});
     </script>
 @endpush
