@@ -10,27 +10,3 @@
 	{!! Form::close() !!}
 </div><!-- /.card -->
 @stop
-
-@push('scripts')
-    <script>
-   
-   $(document).ready(function() {
-    $('#employment_start, #employment_end').daterangepicker({
-                singleDatePicker: true,
-                autoUpdateInput: false,
-                showDropdowns:true,
-                autoApply:true,
-                drops:"auto"
-            });
-            $('#employment_start, #employment_end').on('apply.daterangepicker', function(ev, picker) {
-                $(this).val(picker.startDate.format('MM/DD/YYYY'));
-            });
-
-            $('#employment_start, #employment_end').on('cancel.daterangepicker', function(ev, picker) {
-                $(this).val('');
-            });
-  
-    })
-  
-    </script>
-@endpush
