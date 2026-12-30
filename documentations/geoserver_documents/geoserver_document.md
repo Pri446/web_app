@@ -1,5 +1,9 @@
 **Workspace Name: base_imis**
 
+## Application integration
+
+For GeoServer 3.0.2, verify that the matching KML extension is installed if the deployment serves KML or KMZ. Open a filtered IMIS KML download in the target GIS client. For printing, ensure MapFish can reach the authenticated WMS endpoint and has A3 and A4 layouts for Landscape and Portrait. See [GIS routes and environment settings](../code_documents/02%20-%20Technical%20Information.md#gis-routes-and-configuration).
+
 # Stores:
 
 | S.No | Vector Data Source | Data Source Name            | Database Name | Schema            |

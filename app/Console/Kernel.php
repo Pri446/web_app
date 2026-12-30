@@ -23,6 +23,7 @@ class Kernel extends ConsoleKernel
         \App\Console\Commands\InstallPublicIdGenerationFunction::class,
         \App\Console\Commands\GenerateMissingPublicIds::class,
         \App\Console\Commands\KpiCron::class,
+        \App\Console\Commands\ManageSummaryRefresh::class,
 
         // update table counts
         \App\Console\Commands\GridsnWardpl_whenApplicationCron::class,
@@ -41,6 +42,8 @@ class Kernel extends ConsoleKernel
 
     protected function schedule(Schedule $schedule)
     {
+        $schedule->command('summaries:refresh work')->everyMinute()->runInBackground();
+
        
         // Schedule the command to run at midnight on January 1st
         $schedule->command('kpi:cron')->cron('0 0 1 1 *')->onSuccess(function () {

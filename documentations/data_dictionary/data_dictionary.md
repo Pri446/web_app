@@ -179,6 +179,22 @@ Schema types in this section were checked against the local PostgreSQL `informat
 | `auth.pii_key_backup_downloads` | Added table | all columns | — | See table definition below | Records backup-download metadata only; the encryption key is never stored in the database. |
 | `auth.users` | Removed | `pii_pin_hash` | `character varying NULL` | Not present | The temporary PIN design was removed in favor of password re-entry and authorization. |
 
+## Optional summary refresh queue
+
+The `summaries:refresh enable` command creates `public.imis_summary_refresh_requests` with one row per managed summary. Every column is required. Disabling the queue removes this table after refreshing the summaries and restoring the saved trigger functions.
+
+| Column | PostgreSQL type | Meaning |
+| --- | --- | --- |
+| `summary` | `text` | Primary key for one of the five full refreshes. |
+| `original_definition` | `text` | Saved trigger function DDL used when restoring synchronous operation. |
+| `revision` | `bigint` | Latest requested revision, initially 1. |
+| `completed_revision` | `bigint` | Latest successfully processed revision, initially 0. |
+| `announced_revision` | `bigint` | Revision recorded when the worker announced a queued refresh, initially 0. |
+| `attempts` | `integer` | Failed attempts for pending work, initially 0. |
+| `requested_at` | `timestamptz` | Time of the most recent request, initially the table row's insertion time. |
+
+See [Trigger Functions](../code_documents/14%20-%20Trigger%20Functions.md#queued-summary-refresh) for the five summaries and deployment steps.
+
 # Data Type Standard for IMIS
 
 The following table outlines the data types used for IMIS and the standard conventions set that should be followed during future additional developments and maintenance of IMIS to ensure best practices. (reference: [PostgreSQL: Documentation: 15: Chapter 8.1 Numeric Types](https://www.postgresql.org/docs/14/datatype-numeric.html)):

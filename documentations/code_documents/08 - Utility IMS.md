@@ -2,6 +2,12 @@ Version: V1.1.0
 
 # Utility IMS
 
+## Road network rebuild
+
+Saving a road through the `Roadline` model dispatches `RunTopologyUpdate`, which runs `public.fnc_set_insert_road_and_create_topology()`. The pgRouting 4-compatible SQL lives in [build_road_topology.sql](../../database/sql/build_road_topology.sql) and rebuilds `utility_info.roads_network_noded` and `utility_info.roads_network_noded_vertices_pgr` for toilet coverage.
+
+On the intended database, install the current definition with `php artisan db:create-topology-function`. After a database restore or when building the graph for the first time, run `SELECT public.fnc_set_insert_road_and_create_topology();`. Verify a road save, job completion and the resulting toilet coverage map.
+
 ## Utility Dashboard
 
 The Utility Dashboard uses the shared shell-first dashboard loading pattern documented in `03 - Dashboard.md`.

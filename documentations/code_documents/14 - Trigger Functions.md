@@ -2,129 +2,70 @@ Version: V1.0.0
 
 #  Trigger Functions
 
-Triggers in PostgreSQL are database functions that automatically respond to certain events, such as INSERT, UPDATE, or DELETE operations on a table. In IMIS, for updating count values in a summary table, triggers are set up to automatically update the count whenever a relevant operation occurs on the base table. Use of triggers in PostgreSQL provides a mechanism for automatically updating summary tables, ensuring data integrity, efficiency, real-time updates, and scalability in database operations.
+PostgreSQL triggers maintain grid, ward and chart summaries when source data changes. Summary calculations run synchronously by default. Deployments can enable a database-backed refresh queue for five existing summary functions.
 
-## GridsnWardpl_fncntgrCron
+## Synchronous summary trigger installation
 
-Description: Creates function and trigger for grid and wardpl and summarychart
+Run `php artisan buildfunction:updatecount` to install the configured synchronous functions and triggers from `config/fnc_n_tgr.php`. The command runs inside a transaction and refuses to overwrite functions while the summary queue is enabled. Disable the queue first if these definitions need to be reinstalled.
 
-app\\Console\\Commands\\GridsnWardpl_fncntgrcron.php
+## Queued summary refresh
 
-Command: php artisan buildfunction:updatecount
+The installed triggers and their event conditions determine which writes request a refresh. The five supported functions are:
 
-handle()
+| Existing trigger function in `public` | Source table | Summary |
+| --- | --- | --- |
+| `fnc_set_roadline()` | `utility_info.roads` | Road lengths by grid and ward |
+| `fnc_set_buildings()` | `building_info.buildings` | Building measures by grid and ward |
+| `fnc_set_containments()` | `fsm.containments` | Containment counts by grid and ward |
+| `fnc_set_builtupperwardsummary()` | `fsm.containments` | Built-up containment statistics by ward |
+| `fnc_set_landusesummary()` | `fsm.containments` | Containment statistics by land-use class |
 
-The handle function calls the following functions stored in
+`app/Console/Commands/ManageSummaryRefresh.php` manages the queue. Enabling saves the installed function definitions, installs callable `public.imis_refresh_*` routines, and replaces the five trigger function bodies with enqueue operations in one database transaction. Laravel writes and direct imports record requests as part of their source transactions. Requests are tracked per summary across the database. Multiple committed writes can be covered by one full refresh.
 
-config\\fnc_n_tgr.php
+### Deployment and operations
 
--   fnc_set_buildings
-    -   updates grid and ward summary information based on changes in the building_info.buildings table. It calculates various statistics and updates corresponding fields in the layer_info.grids and layer_info.wards tables.
--   tgr_set_gridsNwardpl_buildings
-    -   sets trigger on table building_info.buildings that call the function fnc_set_buildings after insert or delete of each row.
--   fnc_set_containments
-    -   updates grid and ward summary information based on changes in the fsm.containments table. It calculates various statistics and updates corresponding fields in the layer_info.grids and layer_info.wards tables.
--   tgr_set_gridsNwardpl_containments
-    -   sets trigger on table fsm.containments that call the function fnc_set_containments after insert or delete of each row.
--   fnc_set_roadline
-    -   updates the total_rdlen column in the grids and wards table. It calculates the total length of roads intersecting with each grid or ward geometry and rounds the result to two decimal places. The length is calculated in kilometers (km).
--   tgr_set_gridsNwardpl_roadline
-    -   sets trigger on table utility_info.roads that call the function fnc_set_roadline after insert or delete of each row.
--   fnc_set_landusesummary
-    -   creates or refresh materialized view named landuse_summaryforchart with summary data for various kinds of landuse types.
--   tgr_set_landusesummary
-    -   sets trigger on table fsm.containments that call the function fnc_set_landusesummary after insert or delete of each row.
+Use the intended database and a deployment role with permission to create the queue objects and lock the three source tables, and with ownership rights to replace the existing functions. Verify that each original PostgreSQL trigger function is installed and has an enabled trigger. Assign at least one active user to an eligible web role: **Municipality - Super Admin**, **Municipality - IT Admin**, or **Super Admin**.
 
-## GridWardpl_whenApplicationCron
+| Command | Effect |
+| --- | --- |
+| `php artisan summaries:refresh enable` | Enables queued refresh and creates an initial pending revision for all five summaries. |
+| `php artisan summaries:refresh work` | Attempts pending refreshes. The command also runs by default when no action is supplied. With the queue disabled, it exits successfully. |
+| `php artisan summaries:refresh retry` | Resets attempts on all pending revisions so the worker can pick them up again. |
+| `php artisan summaries:refresh disable` | Locks source writes, refreshes all five summaries, restores the saved function definitions and removes the queue objects in one transaction. Use this before rolling back application code. |
 
-Description: Updates the counts of no of emptying in the grids and wards tables when changes occur in the fsm.applications table.
+`app/Console/Kernel.php` schedules the worker in the background every minute. Ensure the deployment invokes Laravel's scheduler every minute and check registration with `php artisan schedule:list`. The worker uses database advisory locks to coordinate with overlapping runs and queue management. Summary values can lag behind committed source writes until the worker succeeds.
 
-app\\Console\\Commands\\GridsnWardpl_Applicationcron.php
+The worker creates Queued, Succeeded and Failed web notifications for active users in the eligible roles. Refresh attempts use a 3-second database lock timeout and a 45-second statement timeout. After three failed attempts, the summary remains pending until an administrator investigates and runs `retry`. Check the application log for the underlying error.
 
-Command: php artisan updatecount:application
+Use this read-only query after enabling to check backlog and retry state:
 
-handle()method
+```sql
+SELECT summary, revision, completed_revision, attempts, requested_at
+FROM public.imis_summary_refresh_requests
+WHERE revision > completed_revision
+ORDER BY requested_at;
+```
 
--   This method is called when the console command is executed. It contains the main logic of the command.
--   The first part of the handle() method consists of two SQL queries (query_grids_no_emptying and query_wardpl_no_emptying) that update the no_emptying count in the grids and wards tables, respectively.
--   These queries use subqueries to count the number of records in the fsm.applications table that intersect with the geometries stored in the building_info.buildings table, and then update the no_emptying column in the grids and wards tables accordingly.
--   The DB::statement() method is used to execute these SQL update queries.
--   After executing each query, it checks if the update was successful and logs a message indicating so in the Laravel log file (laravel.log).
+Rehearse a Laravel write, a direct import and a rolled-back write on an isolated database. Compare refreshed totals with the synchronous results, check the notifications and retry flow, and verify that `disable` restores synchronous updates.
 
-## GridsnWardpl_whenBuildingCron
+## On-demand grid and ward recalculation commands
 
-Description: Updates counts related to building structures in the grids and wards tables when changes occur in the building_info.buildings table.
+These Artisan commands run SQL updates directly against `layer_info.grids` and `layer_info.wards` when invoked. The Laravel scheduler in `app/Console/Kernel.php` registers none of them as scheduled tasks. Table changes invoke the installed PostgreSQL triggers described above according to each trigger's event rules.
 
-app\\Console\\Commands\\GridsnWardpl_whenBuildingCron.php
+| Artisan command | Class in `app/Console/Commands/` | What it recalculates |
+| --- | --- | --- |
+| `php artisan updatecount:applications` | `GridsnWardpl_whenApplicationCron.php` | Sets `no_emptying` by counting application rows linked by BIN to buildings whose geometry intersects each grid or ward. |
+| `php artisan updatecount:buildings` | `GridsnWardpl_whenBuildingCron.php` | Recalculates building totals, counts by structure and sanitation type, and people and households served. |
+| `php artisan updatecount:containments` | `GridsnWardpl_whenContainmentCron.php` | Sets `no_contain` to the total number of non-deleted containment records whose geometries are contained by each grid or ward. |
+| `php artisan updatecount:roadlines` | `GridsnWardpl_whenRoadlineCron.php` | Sets `total_rdlen` to the summed length of non-deleted road segments clipped to each grid or ward, in kilometres rounded to two decimals. |
 
-Command: php artisan updatecount:building
+## Map tool SQL function installation
 
-handle()method
+Run `php artisan buildfunction:maptool` to install the callable PostgreSQL functions defined in `config/qry_maptool.php`. `app/Console/Commands/MapTool_QryCron.php` drops and recreates these functions. The application calls them explicitly when running the corresponding map tools.
 
--   Two SQL queries are constructed to update various counts related to building structures in the grids and wards tables.
--   These queries use subqueries to calculate counts based on the geometry relationships between buildings and grid/ward polygons.
--   Counts are calculated for different types of building structures (no_rcc_framed, no_load_bearing, no_wooden_mud, no_cgi_sheet), as well as population served and household served counts (no_popsrv, no_hhsrv).
--   The counts are updated in the respective grids and wards records.
--   The SQL queries are executed using Laravel's database query builder (DB::statement()).
--   After executing each query, the command logs a message indicating whether the update was successful or not.
-
-## GridsnWardpl_whenContainmentCron
-
-Description: Update the counts of various types of containments (e.g., pit containments, septic tanks) in both the layer_info.grids and layer_info.wards tables based on changes in the fsm.containments table.
-
-app\\Console\\Commands\\GridsnWardpl_whenContainmentCron.php
-
-Command: php artisan updatecount:containment
-
-handle()method
-
--   Two SQL queries are constructed to update the counts of different types of containments in the layer_info.grids and layer_info.wards tables, respectively. These queries use subqueries to count the number of records in the fsm.containments table that intersect with the geometries stored in the respective grid or ward geometries.
--   The SQL queries are executed using the DB::statement() method.
--   After executing each query, the command logs a message indicating whether the update was successful or not.
-
-## GridWardpl_whenRoadlineCron.php
-
-Description: Updates grids and wardpl count when utility_info.roads has changes
-
-app\\Console\\Commands\\GridWardpl_whenRoadlineCron.php
-
-Command : php artisan updatecount:roadline
-
-handle()method
-
--   The first query updates the total_rdlen column in the layer_info.grids table. It calculates the total length of roads intersecting with each grid geometry and rounds the result to two decimal places. The length is calculated in kilometers (km).
--   The second query updates the total_rdlen column in the layer_info.wards table. Similar to the first query, it calculates the total length of roads intersecting with each ward geometry and rounds the result to two decimal places.
--   The SQL queries are executed using Laravel's DB::statement() method.
--   After executing each query, the command logs a message indicating whether the update was successful or not.
-
-## MapTool_QryCron.php
-
-Description: Creates function for grid and wardpl and summarychart
-
-app\\Console\\Commands\\MapTool_QryCron.php
-
-Command : php artisan buildfunction:maptool
-
-handle()
-
-The handle function calls the following functions stored in
-
-config\\qry_maptool.php
-
--   fnc_set_getPointBufferBuildings
--   This function calculates various counts related to building types within a specified distance of a given point.
--   It uses PostgreSQL's PL/pgSQL language to define the function logic.
--   The function takes longitude, latitude, and distance parameters and returns a table of counts for different sanitation system types.
--   It filters buildings based on their sanitation system technology and geographic location.
--   The result includes counts for each sanitation system type and an aggregate count for other types.
--   fnc_getBufferPolygonBuildings
--   This function calculates counts of building types within a specified buffer polygon.
--   Like fnc_getPointBufferBuildings, it also uses PL/pgSQL language.
--   It takes a buffer polygon geometry and a distance parameter to define the buffer area.
--   Buildings intersecting with the buffer polygon are filtered based on their sanitation system technology.
--   The result includes counts for each sanitation system type and an aggregate count for other types.
-
-The function returns Command::SUCCESS to indicate that the command execution was successful. This is a standard practice in Laravel console commands.
+- `fnc_getPointBufferBuildings` takes longitude, latitude and a distance and returns building counts by sanitation technology for the point buffer.
+- `fnc_getBufferPolygonBuildings` takes a geometry and a buffer distance and returns building counts by sanitation technology for the buffered area.
+- `get_ctpt_dependent_buildings_wreturngeom_linestring` takes a toilet's building identifier and returns geometries linking it to dependent buildings.
 
 ## TaxPaymentDataImport.php
 
