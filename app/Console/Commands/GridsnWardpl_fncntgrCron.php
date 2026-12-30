@@ -40,6 +40,18 @@ class GridsnWardpl_fncntgrCron extends Command
      */
     public function handle()
     {
+        return DB::transaction(function () {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [ManageSummaryRefresh::LOCK]);
+            if (ManageSummaryRefresh::enabled()) {
+                $this->error('Disable the summary queue before reinstalling synchronous functions.');
+                return Command::FAILURE;
+            }
+            return $this->installSynchronousFunctions();
+        });
+    }
+
+    private function installSynchronousFunctions(): int
+    {
         // function and triggers to update grids & wardpl when buildings has changes
         DB::unprepared(Config::get('fnc_n_tgr.gridsnwardpl_buildings.fnc_set_buildings'));
         DB::unprepared(Config::get('fnc_n_tgr.gridsnwardpl_buildings.tgr_set_gridsNwardpl_buildings'));
