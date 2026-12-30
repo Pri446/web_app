@@ -695,7 +695,7 @@ Developed By: Innovative Solution Pvt. Ltd. (ISPL)   -->
 
             <div id="export-csv-popup" class="ol-popup" style="display: none;">
                 <a href="#" id="export-csv-popup-closer" class="ol-popup-closer"></a>
-                <h3 class="card-title py-2">{{ __('Buidings data with owner info') }}</h3>
+                <h3 class="card-title py-2">{{ __('Buildings data with owner info') }}</h3>
                 <div id="export-csv-popup-content">
                     <div class="input-group">
                         {{-- <div class="input-group-prepend">
@@ -9706,7 +9706,7 @@ $.ajax({
                                     } else if (k == 'rdsurf') {
                                         kk = 'Road Surface Type';
                                     } else if (k == 'lining') {
-                                        kk = 'Buiding';
+                                        kk = 'Building';
                                     } else if (k == 'area') {
                                         kk = 'Area (sqkm)';
                                     } else if (k == 'area_sqm') {
