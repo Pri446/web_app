@@ -14,7 +14,7 @@ In IMIS, the querylayer filter functions are used in Map Export Tools. The expor
 
 The current shared export endpoint is handled by `GISExportController` located at `app\\Http\\Controllers\\GISExportController.php`. The authenticated route is `GET /gis/export/{format}`, where `format` can be `csv`, `kml`, or `shp`. Shape exports are returned as a ZIP archive.
 
-The controller receives the configured GIS layer and an optional CQL filter, verifies that the layer is enabled for export in `config/gis.php`, checks the user's layer permission, and requests the export from GeoServer through WFS. Download filenames are also configured per layer in `config/gis.php`.
+The controller receives the configured GIS layer and an optional CQL filter, verifies that the layer is enabled for export in `config/gis.php`, checks the user's layer permission, and requests the export from GeoServer through WFS. Download filenames are also configured per layer in `config/gis.php`. The shared export route and WFS proxy normalize eligible KML 2.2 responses for GIS clients. Affected map and export views URL-encode `outputFormat`.
 
 The shared GIS infrastructure also includes:
 
@@ -3059,7 +3059,11 @@ displayCoordinateInformation()
 
 -   Initial steps are explained below in Initialize having id value (“print_control”) and sets the currentControl variable to an empty string. It then retrieves the values of several input fields, including "print_map_title", "print_map_description", "print_paper_size", "print_dpi", and "box_orientation" and stores them in variables.
 
--   Then, it shows a modal window with id 'print_modal' when the button is clicked. This modal window allows the user to enter a title and a description for the print map. The code also includes a line that makes the modal window non-draggable.
+-   Then, it shows a modal window with id 'print_modal' when the button is clicked. This modal window allows the user to enter a title and a description for the print map. The map print form offers A3 and A4 in Landscape (the default) or Portrait. The preview rectangle uses the selected paper layout and scale. The browser sends its center in EPSG:4326 with the layout, title, description, scale and DPI to `POST /gis/print`. Test each paper size and orientation and compare the PDF extent against the preview. See [GISPrintController configuration](02%20-%20Technical%20Information.md#gisprintcontroller).
+
+##### Building map information and owner export
+
+The building information request includes the `lic_community` property once. The owner export popup is titled **Buildings data with owner info**. The feature information table displays **Building** for the `lining` property.
 
 ##### Help
 
