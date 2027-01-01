@@ -26,11 +26,11 @@ class ManageSummaryRefresh extends Command
         'Super Admin',
     ];
     private const SUMMARIES = [
-        'roadline' => 'Road',
-        'buildings' => 'Building summaries',
-        'containments' => 'Containment counts',
-        'builtupperwardsummary' => 'Built-up ward summary',
-        'landusesummary' => 'Land-use summary',
+        'roadline' => 'road length totals',
+        'buildings' => 'building summaries',
+        'containments' => 'containment counts',
+        'builtupperwardsummary' => 'ward-level containment statistics for built-up areas',
+        'landusesummary' => 'land-use statistics',
     ];
 
     // Check whether the summary refresh queue table exists.
@@ -175,6 +175,12 @@ class ManageSummaryRefresh extends Command
     // Announce and run a pending refresh, then record success or a failed attempt.
     private function process(string $key, string $label): void
     {
+        $label = match ($key) {
+            'roadline', 'buildings', 'containments' => "{$label} in Summarized Grids and Ward Wise Info",
+            'landusesummary' => 'the Containment Types by Land Use chart (FSM Dashboard)',
+            default => $label,
+        };
+
         // Commit the queued alert separately so it is visible during refresh.
         DB::transaction(function () use ($key, $label) {
             if (!$this->lockWorker() || !self::enabled()) {
@@ -182,7 +188,7 @@ class ManageSummaryRefresh extends Command
             }
             $request = $this->pending($key);
             if ($request && (int) $request->announced_revision <= (int) $request->completed_revision) {
-                $this->notify($request, "Queued: {$label} refresh.");
+                $this->notify($request, "Refresh queued for {$label}.");
                 DB::table(self::TABLE)->where('summary', $key)
                     ->update(['announced_revision' => $request->revision]);
             }
@@ -202,7 +208,7 @@ class ManageSummaryRefresh extends Command
                     DB::statement("SET LOCAL lock_timeout = '3s'");
                     DB::statement("SET LOCAL statement_timeout = '45s'");
                     DB::select("SELECT public.imis_refresh_{$key}()");
-                    $this->notify($request, "Succeeded: {$label} refreshed.");
+                    $this->notify($request, "Refreshed {$label}.");
                     DB::table(self::TABLE)->where('summary', $key)->update([
                         'completed_revision' => $request->revision,
                         'attempts' => 0,
@@ -211,10 +217,11 @@ class ManageSummaryRefresh extends Command
             } catch (Throwable $exception) {
                 report($exception);
                 $attempts = $request->attempts + 1;
-                $retry = $attempts < self::MAX_ATTEMPTS
-                    ? 'A retry is pending.'
-                    : 'Retry limit reached. Administrator action is needed.';
-                $this->notify($request, "Failed: {$label} refresh. {$retry}");
+                $maxAttempts = self::MAX_ATTEMPTS;
+                $retry = $attempts < $maxAttempts
+                    ? 'The system will retry automatically.'
+                    : 'Automatic retries stopped. Check the application log, then run php artisan summaries:refresh retry.';
+                $this->notify($request, "Could not refresh {$label} (attempt {$attempts} of {$maxAttempts}). {$retry}");
                 DB::table(self::TABLE)->where('summary', $key)->update(['attempts' => $attempts]);
             }
         });
